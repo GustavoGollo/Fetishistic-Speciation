@@ -20,6 +20,11 @@ import gc
 
 from spec_core_islands import Simulation, GEN_FIM
 
+plt.rcParams.update({
+    'font.size': 14,          # Tamanho geral
+    'axes.labelsize': 14,     # Tamanho dos rótulos dos eixos (ex: PC1, PC2, Cluster)
+})
+
 DEFAULT_PARAMS = {
     'n_loci': 16, 'n_states': 9, 'init_option': 'a',
     'max_generations': 1000, 'gen_inicio_coleta': 950,
@@ -36,6 +41,7 @@ CORES = {'spec': 'C3', 'neutral': 'C0'}
 
 
 def _add_caption(fig, params, extra_text=""):
+    return
     caption_text = (
         f"{extra_text}\n"
         f"Islands={params.get('n_islands', 'N/A')}, "
@@ -132,7 +138,7 @@ def _fig_curva_por_gen(df_long, metrica, titulo, ylabel, out_path, params):
         ax.fill_between(agg["gen"].to_numpy(), mean - half, mean + half, color=CORES[cond], alpha=0.2)
     ax.set_xlabel("Generation"); ax.set_ylabel(ylabel); ax.set_title(titulo); ax.legend(frameon=False); ax.grid(alpha=0.25)
     _add_caption(fig, params, extra_text="Mean ± 95% CI across replicas")
-    fig.savefig(out_path, bbox_inches='tight'); plt.close(fig)
+    fig.savefig(out_path, bbox_inches='tight', dpi= 600); plt.close(fig)
 
 def _fig_box_final(df_final, coluna, titulo, ylabel, out_path, params, alpha=0.01):
     fig, ax = plt.subplots(figsize=(6, 5), dpi=140)
@@ -154,7 +160,7 @@ def _fig_box_final(df_final, coluna, titulo, ylabel, out_path, params, alpha=0.0
     ax.set_xticks([1, 2]); ax.set_xticklabels([f"spec\n(n={len(dados[0])})", f"neutral\n(n={len(dados[1])})"])
     ax.set_xlim(0.5, 2.5); ax.set_ylabel(ylabel); ax.set_title(titulo, pad=10); ax.grid(alpha=0.25, axis='y')
     _add_caption(fig, params, extra_text="Each dot = one replica")
-    fig.savefig(out_path, bbox_inches='tight'); plt.close(fig)
+    fig.savefig(out_path, bbox_inches='tight', dpi=600); plt.close(fig)
 
 def _fig_hist_pheno(df_ind, out_path, params):
     fig, ax = plt.subplots(figsize=(6, 4), dpi=140)
@@ -165,7 +171,7 @@ def _fig_hist_pheno(df_ind, out_path, params):
         ax.hist(sub["own_pheno"].to_numpy(), bins=bins, density=True, alpha=0.45, color=CORES[cond], label=cond)
     ax.set_xlabel("Own phenotype (mean of final P)"); ax.set_ylabel("Density"); ax.set_title("Final phenotypic distribution"); ax.legend(frameon=False)
     _add_caption(fig, params, extra_text=f"n_ind sampled = {len(df_ind)}")
-    fig.savefig(out_path, bbox_inches='tight'); plt.close(fig)
+    fig.savefig(out_path, bbox_inches='tight', dpi=600); plt.close(fig)
 
 def gerar_graficos_classicos(out_dir, seeds, params, alpha=0.01, log_func=print):
     df_long = _read_concat(out_dir, 'metrics_long', seeds)
@@ -302,8 +308,10 @@ def phenotypic_map_analysis(out_dir, seeds, params, log_func=print):
             fig, ax = plt.subplots(figsize=(7, 6), dpi=140); cmap = plt.get_cmap('tab10')
             for isl in np.unique(islands):
                 mask = islands == isl
-                ax.scatter(proj[mask, 0], proj[mask, 1], s=4, alpha=0.45, color=cmap(int(isl) % 10), label=f'Island {int(isl)} (n={int(mask.sum())})')
-            ax.set_xlabel('PC1'); ax.set_ylabel('PC2'); ax.set_title(f'Phenotypic space (PCA) — {cond}')
+
+            ax.scatter(proj[mask, 0], proj[mask, 1], s=4, alpha=0.45, color=cmap(int(isl) % 10), label=f'Population (n={int(mask.sum())})')
+
+            ax.set_xlabel('PC1'); ax.set_ylabel('PC2'); #ax.set_title(f'Phenotypic space (PCA) — {cond}')
             ax.legend(markerscale=3, frameon=False); ax.grid(alpha=0.2)
             _add_caption(fig, params, extra_text=f"Condition: {cond} | Seed: {s}")
             fig.savefig(os.path.join(out_dir, f'pheno_map_{cond}_{s}.png'), bbox_inches='tight'); plt.close(fig)
@@ -342,7 +350,8 @@ def gerar_heatmaps_globais(out_dir, seeds, params, log_func=print):
         
         fig, ax = plt.subplots(figsize=(6, 5), dpi=140)
         im = ax.imshow(mat_final, cmap='viridis', origin='lower', vmin=0, vmax=1)
-        ax.set_title(f"Mating Matrix — {cond.capitalize()}"); ax.set_xlabel("Father's cluster"); ax.set_ylabel("Mother's cluster")
+        #ax.set_title(f"Mating Matrix — {cond.capitalize()}"); 
+        ax.set_xlabel("Father's cluster"); ax.set_ylabel("Mother's cluster")
         fig.colorbar(im, ax=ax, label='Proportion of matings') # Rótulo corrigido
         _add_caption(fig, params, extra_text=f"Window: gen {max_gen-50}–{max_gen} | Mean across replicas")
         fig.savefig(os.path.join(out_dir, f'heatmap_{cond}.png'), bbox_inches='tight'); plt.close(fig)
@@ -472,10 +481,18 @@ def gerar_graficos_parentesco(out_dir, seeds, params, log_func=print):
         labels = list(range(max_dim))
         
         fig, ax = plt.subplots(figsize=(7, 6), dpi=140)
-        sns.heatmap(mat_final, xticklabels=labels, yticklabels=labels, cmap="YlOrRd", annot=False, ax=ax)
-        ax.set_title('Mean Kinship Matrix between Clusters (Spec)')
+
+        # Guarda o heatmap na variável ax_hm para acessar a barra de cores
+        ax_hm = sns.heatmap(mat_final, xticklabels=labels, yticklabels=labels, cmap="YlOrRd", annot=False, ax=ax)
+        
+        # ax.set_title('Mean Kinship Matrix between Clusters (Spec)')
         ax.set_xlabel('Cluster'); ax.set_ylabel('Cluster')
-        _add_caption(fig, params, extra_text=f"Mean Kinship coefficient | Last {janela_geracoes} generations")
+        
+        # Adiciona o rótulo na barra de cores
+        ax_hm.collections[0].colorbar.set_label('Mean Kinship coefficient', fontsize=12)
+        
+        # _add_caption(fig, params, extra_text=f"Mean Kinship coefficient | Last {janela_geracoes} generations") # <--- COMENTADO AQUI
+        
         fig.savefig(os.path.join(out_dir, 'fig_kinship_heatmap.png'), bbox_inches='tight'); plt.close(fig)
         
     log_func("[plots] Gráficos de parentesco salvos.")
